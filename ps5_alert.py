@@ -66,7 +66,7 @@ def main():
             print(f"{name}: error {e}", file=sys.stderr)
             continue
         print(f"{name}: {status}")
-        if status == "IN_STOCK":
+        if status in ("IN_STOCK", "LIMITED_STOCK"):
             hits.append(name)
     if hits:
         notify("Pickup available at: " + ", ".join(hits))
