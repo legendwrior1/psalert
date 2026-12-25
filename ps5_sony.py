@@ -1,5 +1,5 @@
 import os
-import sys
+import re
 import requests
 
 URL = "https://direct.playstation.com/en-us/buy-consoles/playstation5-digital-edition-console-825-gb"
@@ -20,13 +20,26 @@ def main():
     html = r.text
     print(f"Sony: HTTP {r.status_code}, {len(html)} chars")
     if r.status_code != 200 or "825" not in html:
-        print("Sony: page not readable, skipping (possibly blocked)")
+        print("Sony: page not readable, skipping")
         return
     low = html.lower()
-    unavailable = "currently unavailable" in low
-    can_buy = "add to cart" in low
-    print(f"Sony: unavailable_text={unavailable}, add_to_cart_text={can_buy}")
-    if can_buy and not unavailable:
+    n_unavail = low.count("currently unavailable")
+    n_cart = low.count("add to cart")
+    schema = re.findall(
+        r"schema\.org/(InStock|OutOfStock|SoldOut|PreOrder|LimitedAvailability|BackOrder|Discontinued)",
+        html,
+        re.I,
+    )
+    print(f"Sony: unavailable_count={n_unavail} cart_count={n_cart} schema={schema}")
+    for m in list(re.finditer("currently unavailable", low))[:2]:
+        print("Sony ctx:", html[max(0, m.start() - 80): m.end() + 40].replace("\n", " "))
+
+    if schema:
+        in_stock = any(s.lower() in ("instock", "limitedavailability") for s in schema)
+    else:
+        in_stock = n_unavail == 0 and n_cart > 0
+    print(f"Sony: in_stock={in_stock}")
+    if in_stock:
         requests.post(
             f"https://ntfy.sh/{NTFY_TOPIC}",
             data=b"PS5 Digital Edition may be available to ship from Sony. Check now.",
